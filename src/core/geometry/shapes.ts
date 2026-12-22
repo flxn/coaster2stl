@@ -40,17 +40,26 @@ export const roundedRectPath = (width: number, height: number, radius = 0, cx = 
   return path;
 };
 
-export const circleShape = (radius: number, x = 0, y = 0): THREE.Shape => {
-  const shape = new THREE.Shape();
-  shape.absarc(x, y, radius, 0, Math.PI * 2, false);
-  return shape;
+/** How far the straight edges of a circle may be off the true circle, in mm (well below what a printer resolves). */
+const CIRCLE_TOLERANCE = 0.01;
+
+/**
+ * Circles are plain points instead of an arc: an arc is flattened with a different number of segments by every
+ * operation, so stacked layers of the same circle would not line up and large circles would get visible corners.
+ */
+const circlePoints = (radius: number, x: number, y: number): THREE.Vector2[] => {
+  const needed = Math.PI / Math.acos(1 - Math.min(1, CIRCLE_TOLERANCE / radius));
+  // a multiple of 4 keeps the exact diameter along X and Y
+  const count = Math.max(24, Math.ceil(needed / 4) * 4);
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2;
+    return new THREE.Vector2(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+  });
 };
 
-export const circlePath = (radius: number, x = 0, y = 0): THREE.Path => {
-  const path = new THREE.Path();
-  path.absarc(x, y, radius, 0, Math.PI * 2, false);
-  return path;
-};
+export const circleShape = (radius: number, x = 0, y = 0): THREE.Shape => new THREE.Shape(circlePoints(radius, x, y));
+
+export const circlePath = (radius: number, x = 0, y = 0): THREE.Path => new THREE.Path(circlePoints(radius, x, y));
 
 /**
  * A ring: the outline of `outer` with `inner` cut out, e.g. a border along the plate edge.

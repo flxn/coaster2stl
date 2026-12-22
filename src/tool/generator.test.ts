@@ -55,6 +55,30 @@ describe('coaster generator', () => {
     expect(design.max.y).toBeLessThan(47);
   });
 
+  it.each(['raised', 'engraved', 'inlay'] as const)('keeps every layer of a %s round coaster round', async (relief) => {
+    for (const size of [60, 100, 250]) {
+      const { parts } = await run((options) => {
+        options.coaster.size = size;
+        options.print.relief = relief;
+        options.bottom.style = 'cork';
+      });
+      const position = parts[0].geometry.getAttribute('position');
+      // directions of the outer edge per height: all layers have to share the same, fine outline
+      const layers = new Map<string, Set<string>>();
+      for (let i = 0; i < position.count; i += 1) {
+        const [x, y] = [position.getX(i), position.getY(i)];
+        if (Math.hypot(x, y) > size / 2 - 0.1) {
+          const z = position.getZ(i).toFixed(2);
+          layers.set(z, (layers.get(z) ?? new Set()).add(Math.atan2(y, x).toFixed(3).replace('-3.142', '3.142').replace('-0.000', '0.000')));
+        }
+      }
+      const outlines = [...layers.values()].map((angles) => [...angles].sort().join());
+      expect(new Set(outlines).size).toBe(1);
+      const edges = [...layers.values()][0].size;
+      expect((size / 2) * (1 - Math.cos(Math.PI / edges))).toBeLessThan(0.011);
+    }
+  });
+
   it.each(PATTERNS.filter((pattern) => pattern !== 'none'))('renders the %s pattern inside the coaster', async (pattern) => {
     const { parts } = await run((options) => {
       options.pattern.type = pattern;
